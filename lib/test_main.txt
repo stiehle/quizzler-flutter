@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+// import 'package:quizzler/src/features/questions/questions.dart';
+import 'src/features/questions/quiz_brain.dart';
+
+class _QuizPageState extends State<QuizPage> {
+  List<Icon> scoreKeeper = [];
+
+  // Statt questionNumber und questionBank[questionNumber]
+  late Iterator<Question> questionIterator;
+
+  Question? currentQuestion; // Die aktuelle Frage, oder null wenn fertig
+
+  @override
+  void initState() {
+    super.initState();
+    // Iterator initialisieren und zur ersten Frage gehen
+    questionIterator = quizBrain.questions.iterator;
+    _nextQuestion();
+  }
+
+  // Methode, um zur nächsten Frage zu gehen
+  void _nextQuestion() {
+    if (questionIterator.moveNext()) {
+      setState(() {
+        currentQuestion = questionIterator.current;
+      });
+    } else {
+      setState(() {
+        currentQuestion = null; // Signalisiert: Quiz zu Ende
+      });
+    }
+  }
+
+  void checkAnswer(bool userPickedAnswer) {
+    if (currentQuestion == null) return; // Quiz schon vorbei
+
+    bool correctAnswer = currentQuestion!.answer;
+
+    setState(() {
+      if (userPickedAnswer == correctAnswer) {
+        scoreKeeper.add(const Icon(Icons.check, color: Colors.green));
+      } else {
+        scoreKeeper.add(const Icon(Icons.close, color: Colors.red));
+      }
+
+      // Nächste Frage laden
+      _nextQuestion();
+
+      // Optional: Am Ende ein Dialog zeigen
+      if (currentQuestion == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Quiz beendet!'),
+              content:
+                  Text('Du hast ${scoreKeeper.length} Fragen beantwortet.'),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    resetQuiz();
+                  },
+                  child: const Text('Nochmal spielen'),
+                ),
+              ],
+            ),
+          );
+        });
+      }
+    });
+  }
+
+  void resetQuiz() {
+    setState(() {
+      scoreKeeper.clear();
+      questionIterator = quizBrain.questions.iterator;
+      _nextQuestion();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Wenn keine Frage mehr da ist, zeige z. B. "Quiz beendet"
+    if (currentQuestion == null && scoreKeeper.isNotEmpty) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text(
+            'Quiz beendet!',
+            style: TextStyle(fontSize: 30, color: Colors.white),
+          ),
+          const SizedBox(height: 20),
+          ElevatedButton(
+            onPressed: resetQuiz,
+            child: const Text('Nochmal spielen'),
+          ),
+          const SizedBox(height: 40),
+          Row(children: scoreKeeper),
+        ],
+      );
+    }
+
+    // Normale Quiz-Ansicht
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          flex: 5,
+          child: Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: Center(
+              child: Text(
+                currentQuestion?.text ?? 'Lade...', // Sicherheitsfall
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 25.0,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(15.0),
+            child: TextButton(
+              style: TextButton.styleFrom(backgroundColor: Colors.green),
+              onPressed:
+                  currentQuestion != null ? () => checkAnswer(true) : null,
+              child: const Text(
+                'True',
+                style: TextStyle(color: Colors.white, fontSize: 20.0),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(15.0),
+            child: TextButton(
+              style: TextButton.styleFrom(backgroundColor: Colors.red),
+              onPressed:
+                  currentQuestion != null ? () => checkAnswer(false) : null,
+              child: const Text(
+                'False',
+                style: TextStyle(fontSize: 20.0, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Row(children: scoreKeeper),
+        ),
+      ],
+    );
+  }
+}
